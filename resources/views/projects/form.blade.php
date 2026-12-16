@@ -100,6 +100,8 @@
     <script>
         let projectMap;
         let projectMarker;
+        let projectGeocoder;
+        let projectAutocomplete;
 
         function initProjectMap() {
             const locationInput = document.getElementById('project-location');
@@ -123,19 +125,24 @@
                 position: defaultPosition,
                 visible: Boolean(latitudeInput.value && longitudeInput.value),
             });
+            projectGeocoder = new google.maps.Geocoder();
 
             google.maps.importLibrary('places').then(({ PlaceAutocompleteElement }) => {
-                const autocomplete = new PlaceAutocompleteElement();
-                autocomplete.placeholder = 'Search for a project location';
-                autocomplete.value = locationInput.value;
-                autocomplete.includedRegionCodes = ['ph'];
-                autocomplete.locationBias = {
+                projectAutocomplete = new PlaceAutocompleteElement();
+                projectAutocomplete.placeholder = 'Search for a project location';
+                projectAutocomplete.value = locationInput.value;
+                projectAutocomplete.includedRegionCodes = ['ph'];
+                projectAutocomplete.locationBias = {
                     radius: 300000,
                     center: defaultPosition,
                 };
-                locationAutocomplete.appendChild(autocomplete);
+                locationAutocomplete.appendChild(projectAutocomplete);
 
-                autocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+                projectAutocomplete.addEventListener('input', () => {
+                    locationInput.value = projectAutocomplete.value;
+                });
+
+                projectAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
                     const place = placePrediction.toPlace();
                     await place.fetchFields({
                         fields: ['displayName', 'formattedAddress', 'location'],
@@ -143,8 +150,8 @@
                     if (!place.location) return;
 
                     const position = place.location;
-                    locationInput.value = place.formattedAddress || place.displayName || autocomplete.value;
-                    autocomplete.value = locationInput.value;
+                    locationInput.value = place.formattedAddress || place.displayName || projectAutocomplete.value;
+                    projectAutocomplete.value = locationInput.value;
                     latitudeInput.value = position.lat();
                     longitudeInput.value = position.lng();
                     projectMap.setCenter(position);
@@ -165,12 +172,19 @@
                 longitudeInput.value = position.lng();
                 projectMarker.setPosition(position);
                 projectMarker.setVisible(true);
+                projectGeocoder.geocode({ location: position }, (results, status) => {
+                    if (status !== 'OK' || !results?.[0]) return;
+                    const address = results[0].formatted_address;
+                    locationInput.value = address;
+                    if (projectAutocomplete) projectAutocomplete.value = address;
+                    projectMap.setCenter(position);
+                });
             });
         }
 
         window.initProjectMap = initProjectMap;
     </script>
-    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($googleMapsKey) }}&callback=initProjectMap"></script>
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($googleMapsKey) }}&v=weekly&libraries=places&callback=initProjectMap"></script>
 @else
     <script>
         document.getElementById('project-map').innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-sm text-slate-500">Add GOOGLE_MAPS_API_KEY in the deployment environment to enable map search.</div>';
