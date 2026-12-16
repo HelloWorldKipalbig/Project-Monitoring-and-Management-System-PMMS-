@@ -15,6 +15,16 @@
         @endforeach
     </div>
 @endif
+@php
+    $fileMeta = [];
+    foreach ($attachments as $file) {
+        $fileMeta[] = [
+            'type' => $file->type === 'photo' ? 'picture' : ($file->type === 'document' ? 'document' : ($file->type === 'report' ? 'plan' : 'file')),
+            'date' => optional($file->created_at)->timestamp ?? 0,
+            'size' => (int) $file->size,
+        ];
+    }
+@endphp
 <script>
 window.addEventListener('DOMContentLoaded', () => {
     const projectFileType = document.querySelector('select[name="type"]');
@@ -35,11 +45,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const filesGrid = filesHeader?.nextElementSibling;
     if (!filesHeader || !filesGrid) return;
 
-    const fileMeta = @json($attachments->map(fn ($file) => [
-        'type' => $file->type === 'photo' ? 'picture' : ($file->type === 'document' ? 'document' : ($file->type === 'report' ? 'plan' : 'file')),
-        'date' => optional($file->created_at)->timestamp ?? 0,
-        'size' => (int) $file->size,
-    ])->values());
+    const fileMeta = @json($fileMeta);
     const cards = [...filesGrid.children].filter((element) => element.matches('div'));
     const deleteForms = [...document.querySelectorAll('form input[name="_method"][value="DELETE"]')].map((input) => input.closest('form'));
 
