@@ -15,4 +15,17 @@
         @endforeach
     </div>
 @endif
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    const projectFileType = document.querySelector('select[name="type"]');
+    if (projectFileType) {
+        projectFileType.replaceChildren(
+            new Option('Project file', 'other'),
+            new Option('Project document', 'document'),
+            new Option('Project picture', 'photo'),
+            new Option('Project plan', 'report')
+        );
+    }
+});
+</script>
 @endsection
