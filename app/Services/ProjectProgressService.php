@@ -1,0 +1,10 @@
+<?php
+namespace App\Services;
+use App\Models\{Project,ProjectActivity,ProjectProgress};
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+class ProjectProgressService
+{
+    public function refresh(Project $project, ?Carbon $today = null): Project { $today ??= now(); DB::transaction(function() use ($project,$today) { $project->expected_progress=$project->expectedProgress($today); if ($project->status==='active' && $project->progress_mode==='manual' && !$project->increment_paused && $project->daily_increment>0 && (!$project->last_increment_date || !$project->last_increment_date->isSameDay($today))) { $project->actual_progress=min(100, $project->actual_progress+$project->daily_increment); $project->last_increment_date=$today->toDateString(); $project->last_progress_update=$today; $project->save(); ProjectProgress::create(['project_id'=>$project->id,'user_id'=>null,'actual_progress'=>$project->actual_progress,'expected_progress'=>$project->expected_progress,'mode'=>'daily_increment','increment_applied'=>$project->daily_increment,'remarks'=>'Automatic calendar-day increment applied.']); ProjectActivity::create(['project_id'=>$project->id,'user_id'=>null,'action'=>'daily_increment','description'=>'Automatic daily increment applied.']); } else { $project->save(); } }); return $project->fresh(); }
+    public function update(Project $project, float $actual, ?string $remarks, $user): Project { return DB::transaction(function() use ($project,$actual,$remarks,$user) { $project->actual_progress=max(0,min(100,$actual)); $project->last_progress_update=now(); $project->save(); ProjectProgress::create(['project_id'=>$project->id,'user_id'=>$user->id,'actual_progress'=>$project->actual_progress,'expected_progress'=>$project->expected_progress,'mode'=>'manual','remarks'=>$remarks]); ProjectActivity::create(['project_id'=>$project->id,'user_id'=>$user->id,'action'=>'progress_updated','description'=>"Actual progress updated to {$project->actual_progress}%." ]); return $project->fresh(); }); }
+}
