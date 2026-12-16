@@ -28,4 +28,53 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 </script>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    const uploadForm = document.querySelector('input[type="file"]')?.closest('form');
+    const filesHeader = uploadForm?.parentElement;
+    const filesGrid = filesHeader?.nextElementSibling;
+    if (!filesHeader || !filesGrid) return;
+
+    const fileMeta = @json($attachments->map(fn ($file) => [
+        'type' => $file->type === 'photo' ? 'picture' : ($file->type === 'document' ? 'document' : ($file->type === 'report' ? 'plan' : 'file')),
+        'date' => optional($file->created_at)->timestamp ?? 0,
+        'size' => (int) $file->size,
+    ])->values());
+    const cards = [...filesGrid.children].filter((element) => element.matches('div'));
+    const deleteForms = [...document.querySelectorAll('form input[name="_method"][value="DELETE"]')].map((input) => input.closest('form'));
+
+    cards.forEach((card, index) => {
+        const meta = fileMeta[index] || { type: 'file', date: 0, size: 0 };
+        card.dataset.fileType = meta.type;
+        card.dataset.fileDate = meta.date;
+        card.dataset.fileSize = meta.size;
+        card.classList.add('flex', 'flex-col');
+        const deleteForm = deleteForms[index];
+        if (deleteForm) {
+            deleteForm.classList.add('mt-auto', 'pt-3');
+            deleteForm.querySelector('button')?.classList.add('w-full', 'text-left');
+            card.appendChild(deleteForm);
+        }
+    });
+    deleteForms.filter((form) => !form.closest('[data-file-type]')).forEach((form) => form.remove());
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'mt-5 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2';
+    toolbar.innerHTML = '<select id="project-file-filter" class="rounded-xl border px-3 py-2"><option value="all">All project files</option><option value="file">Project file</option><option value="document">Project document</option><option value="picture">Project picture</option><option value="plan">Project plan</option></select><select id="project-file-sort" class="rounded-xl border px-3 py-2"><option value="date-desc">Sort by date (newest)</option><option value="date-asc">Sort by date (oldest)</option><option value="size-desc">Sort by file size (largest)</option><option value="size-asc">Sort by file size (smallest)</option></select>';
+    filesGrid.parentElement.insertBefore(toolbar, filesGrid);
+
+    const applyFileView = () => {
+        const filter = toolbar.querySelector('#project-file-filter').value;
+        const sort = toolbar.querySelector('#project-file-sort').value;
+        const visibleCards = cards.filter((card) => filter === 'all' || card.dataset.fileType === filter);
+        cards.forEach((card) => { card.hidden = !visibleCards.includes(card); });
+        visibleCards.sort((a, b) => {
+            const [field, direction] = sort.split('-');
+            const result = Number(a.dataset[`file${field[0].toUpperCase()}${field.slice(1)}`]) - Number(b.dataset[`file${field[0].toUpperCase()}${field.slice(1)}`]);
+            return direction === 'asc' ? result : -result;
+        }).forEach((card) => filesGrid.appendChild(card));
+    };
+    toolbar.querySelectorAll('select').forEach((select) => select.addEventListener('change', applyFileView));
+});
+</script>
 @endsection
