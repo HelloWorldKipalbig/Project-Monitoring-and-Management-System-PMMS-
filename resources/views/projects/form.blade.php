@@ -31,7 +31,10 @@
 
         <div class="md:col-span-2">
             <label class="block text-sm font-semibold" for="project-location">Location</label>
-            <div id="project-location-autocomplete" class="mt-2"></div>
+            <div id="project-location-autocomplete" class="relative mt-2">
+                <input id="project-location-search" type="text" value="{{ old('location', $project->location) }}" class="w-full rounded-xl border px-3 py-3" placeholder="Search a Google Maps location" autocomplete="off">
+                <div id="project-location-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden overflow-hidden rounded-xl border bg-white shadow-xl"></div>
+            </div>
             <input id="project-location" name="location" type="hidden" value="{{ old('location', $project->location) }}" required>
             <input id="project-latitude" name="latitude" type="hidden" value="{{ old('latitude', $project->latitude) }}">
             <input id="project-longitude" name="longitude" type="hidden" value="{{ old('longitude', $project->longitude) }}">
@@ -101,11 +104,13 @@
         let projectMap;
         let projectMarker;
         let projectGeocoder;
-        let projectAutocomplete;
+        let autocompleteSessionToken;
 
         function initProjectMap() {
             const locationInput = document.getElementById('project-location');
+            const locationSearch = document.getElementById('project-location-search');
             const locationAutocomplete = document.getElementById('project-location-autocomplete');
+            const locationSuggestions = document.getElementById('project-location-suggestions');
             const latitudeInput = document.getElementById('project-latitude');
             const longitudeInput = document.getElementById('project-longitude');
             const defaultPosition = {
@@ -118,6 +123,7 @@
                 zoom: latitudeInput.value && longitudeInput.value ? 15 : 12,
                 mapTypeControl: false,
                 streetViewControl: false,
+                mapTypeId: 'satellite',
             });
 
             projectMarker = new google.maps.Marker({
@@ -127,44 +133,80 @@
             });
             projectGeocoder = new google.maps.Geocoder();
 
-            google.maps.importLibrary('places').then(({ PlaceAutocompleteElement }) => {
-                projectAutocomplete = new PlaceAutocompleteElement();
-                projectAutocomplete.placeholder = 'Search for a project location';
-                projectAutocomplete.value = locationInput.value;
-                projectAutocomplete.includedRegionCodes = ['ph'];
-                projectAutocomplete.locationBias = {
-                    radius: 300000,
-                    center: defaultPosition,
+            google.maps.importLibrary('places').then(({ AutocompleteSessionToken, AutocompleteSuggestion }) => {
+                autocompleteSessionToken = new AutocompleteSessionToken();
+                let requestNumber = 0;
+                let debounceTimer;
+
+                const closeSuggestions = () => {
+                    locationSuggestions.replaceChildren();
+                    locationSuggestions.classList.add('hidden');
                 };
-                locationAutocomplete.appendChild(projectAutocomplete);
 
-                projectAutocomplete.addEventListener('input', () => {
-                    locationInput.value = projectAutocomplete.value;
-                });
-
-                projectAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+                const chooseSuggestion = async (placePrediction) => {
                     const place = placePrediction.toPlace();
-                    await place.fetchFields({
-                        fields: ['displayName', 'formattedAddress', 'location'],
-                    });
+                    await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
                     if (!place.location) return;
 
                     const position = place.location;
-                    locationInput.value = place.formattedAddress || place.displayName || projectAutocomplete.value;
-                    projectAutocomplete.value = locationInput.value;
+                    const address = place.formattedAddress || place.displayName || placePrediction.text.toString();
+                    locationSearch.value = address;
+                    locationInput.value = address;
                     latitudeInput.value = position.lat();
                     longitudeInput.value = position.lng();
                     projectMap.setCenter(position);
                     projectMap.setZoom(16);
                     projectMarker.setPosition(position);
                     projectMarker.setVisible(true);
+                    autocompleteSessionToken = new AutocompleteSessionToken();
+                    closeSuggestions();
+                };
+
+                const loadSuggestions = async () => {
+                    const query = locationSearch.value.trim();
+                    locationInput.value = query;
+                    if (query.length < 2) {
+                        closeSuggestions();
+                        return;
+                    }
+
+                    const currentRequest = ++requestNumber;
+                    try {
+                        const response = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+                            input: query,
+                            sessionToken: autocompleteSessionToken,
+                            includedRegionCodes: ['ph'],
+                            origin: defaultPosition,
+                            language: 'en-US',
+                            region: 'ph',
+                        });
+                        if (currentRequest !== requestNumber) return;
+                        locationSuggestions.replaceChildren();
+                        response.suggestions.forEach(({ placePrediction }) => {
+                            if (!placePrediction) return;
+                            const option = document.createElement('button');
+                            option.type = 'button';
+                            option.className = 'block w-full border-b px-4 py-3 text-left text-sm hover:bg-blue-50';
+                            option.textContent = placePrediction.text.toString();
+                            option.addEventListener('click', () => chooseSuggestion(placePrediction));
+                            locationSuggestions.appendChild(option);
+                        });
+                        locationSuggestions.classList.toggle('hidden', !locationSuggestions.children.length);
+                    } catch (error) {
+                        closeSuggestions();
+                        console.error('Google Maps location suggestions failed', error);
+                    }
+                };
+
+                locationSearch.addEventListener('input', () => {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(loadSuggestions, 250);
                 });
-            }).catch(() => {
-                locationAutocomplete.innerHTML = '<input type="text" value="" placeholder="Enter a project location" class="w-full rounded-xl border px-3 py-2">';
-                const fallbackInput = locationAutocomplete.querySelector('input');
-                fallbackInput.value = locationInput.value;
-                fallbackInput.addEventListener('input', () => { locationInput.value = fallbackInput.value; });
-            });
+                locationSearch.addEventListener('focus', loadSuggestions);
+                document.addEventListener('click', (event) => {
+                    if (!locationAutocomplete.contains(event.target)) closeSuggestions();
+                });
+            }).catch((error) => console.error('Google Maps Places library failed', error));
 
             projectMap.addListener('click', (event) => {
                 const position = event.latLng;
@@ -176,7 +218,8 @@
                     if (status !== 'OK' || !results?.[0]) return;
                     const address = results[0].formatted_address;
                     locationInput.value = address;
-                    if (projectAutocomplete) projectAutocomplete.value = address;
+                    locationSearch.value = address;
+                    locationInput.value = address;
                     projectMap.setCenter(position);
                 });
             });
