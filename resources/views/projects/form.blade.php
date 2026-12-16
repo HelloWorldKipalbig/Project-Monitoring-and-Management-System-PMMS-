@@ -31,7 +31,8 @@
 
         <div class="md:col-span-2">
             <label class="block text-sm font-semibold" for="project-location">Location</label>
-            <input id="project-location" name="location" type="text" value="{{ old('location', $project->location) }}" class="mt-2 w-full rounded-xl border px-3 py-2" placeholder="Search for a project location" required autocomplete="street-address">
+            <div id="project-location-autocomplete" class="mt-2"></div>
+            <input id="project-location" name="location" type="hidden" value="{{ old('location', $project->location) }}" required>
             <input id="project-latitude" name="latitude" type="hidden" value="{{ old('latitude', $project->latitude) }}">
             <input id="project-longitude" name="longitude" type="hidden" value="{{ old('longitude', $project->longitude) }}">
             <div id="project-map" class="mt-3 h-64 w-full rounded-xl border bg-slate-100"></div>
@@ -102,6 +103,7 @@
 
         function initProjectMap() {
             const locationInput = document.getElementById('project-location');
+            const locationAutocomplete = document.getElementById('project-location-autocomplete');
             const latitudeInput = document.getElementById('project-latitude');
             const longitudeInput = document.getElementById('project-longitude');
             const defaultPosition = {
@@ -122,22 +124,39 @@
                 visible: Boolean(latitudeInput.value && longitudeInput.value),
             });
 
-            const autocomplete = new google.maps.places.Autocomplete(locationInput, {
-                fields: ['formatted_address', 'geometry', 'name'],
-            });
+            google.maps.importLibrary('places').then(({ PlaceAutocompleteElement }) => {
+                const autocomplete = new PlaceAutocompleteElement();
+                autocomplete.placeholder = 'Search for a project location';
+                autocomplete.value = locationInput.value;
+                autocomplete.includedRegionCodes = ['ph'];
+                autocomplete.locationBias = {
+                    radius: 300000,
+                    center: defaultPosition,
+                };
+                locationAutocomplete.appendChild(autocomplete);
 
-            autocomplete.addListener('place_changed', () => {
-                const place = autocomplete.getPlace();
-                if (!place.geometry?.location) return;
+                autocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+                    const place = placePrediction.toPlace();
+                    await place.fetchFields({
+                        fields: ['displayName', 'formattedAddress', 'location'],
+                    });
+                    if (!place.location) return;
 
-                const position = place.geometry.location;
-                locationInput.value = place.formatted_address || place.name || locationInput.value;
-                latitudeInput.value = position.lat();
-                longitudeInput.value = position.lng();
-                projectMap.setCenter(position);
-                projectMap.setZoom(16);
-                projectMarker.setPosition(position);
-                projectMarker.setVisible(true);
+                    const position = place.location;
+                    locationInput.value = place.formattedAddress || place.displayName || autocomplete.value;
+                    autocomplete.value = locationInput.value;
+                    latitudeInput.value = position.lat();
+                    longitudeInput.value = position.lng();
+                    projectMap.setCenter(position);
+                    projectMap.setZoom(16);
+                    projectMarker.setPosition(position);
+                    projectMarker.setVisible(true);
+                });
+            }).catch(() => {
+                locationAutocomplete.innerHTML = '<input type="text" value="" placeholder="Enter a project location" class="w-full rounded-xl border px-3 py-2">';
+                const fallbackInput = locationAutocomplete.querySelector('input');
+                fallbackInput.value = locationInput.value;
+                fallbackInput.addEventListener('input', () => { locationInput.value = fallbackInput.value; });
             });
 
             projectMap.addListener('click', (event) => {
@@ -151,7 +170,7 @@
 
         window.initProjectMap = initProjectMap;
     </script>
-    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($googleMapsKey) }}&libraries=places&callback=initProjectMap"></script>
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($googleMapsKey) }}&callback=initProjectMap"></script>
 @else
     <script>
         document.getElementById('project-map').innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-sm text-slate-500">Add GOOGLE_MAPS_API_KEY in the deployment environment to enable map search.</div>';
