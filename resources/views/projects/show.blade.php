@@ -116,9 +116,7 @@ window.addEventListener('DOMContentLoaded', () => {
         button.replaceWith(link);
     });
 
-    cards.forEach((card) => {
-        card.hidden = selectedFolder ? card.dataset.fileType !== selectedFolder : true;
-    });
+    filesGrid?.remove();
 });
 </script>
 @endsection
