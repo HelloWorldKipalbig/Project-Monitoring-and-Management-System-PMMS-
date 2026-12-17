@@ -7,10 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 class ProjectAttachment extends Model
 {
     public const CATEGORY_FOLDERS = [
-        'project_file' => 'Project file',
-        'project_plan' => 'Project plan',
-        'project_document' => 'Project document',
-        'project_accomplishment' => 'Project accomplishment',
+        'project_file' => 'Project File',
+        'project_plan' => 'Project Plan',
+        'project_document' => 'Project Document',
+        'project_accomplishment' => 'Project Accomplishment',
     ];
 
     protected $guarded = [];
