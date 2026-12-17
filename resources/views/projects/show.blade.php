@@ -77,27 +77,20 @@ window.addEventListener('DOMContentLoaded', () => {
     ].map(([key, label]) => `<button type="button" data-file-folder="${key}" class="rounded-xl border bg-slate-50 p-4 text-left hover:border-blue-400 hover:bg-blue-50"><span class="block text-3xl">📁</span><span class="mt-2 block text-sm font-bold text-slate-800">${label}</span><span class="mt-1 block text-xs text-slate-500">${fileMeta.filter((file) => file.type === key).length} file(s)</span></button>`).join('');
     filesGrid.parentElement.insertBefore(folderBar, filesGrid);
 
-    const toolbar = document.createElement('div');
-    toolbar.className = 'mt-5 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2';
-    toolbar.innerHTML = '<select id="project-file-filter" class="rounded-xl border px-3 py-2"><option value="all">All project files</option><option value="project_file">Project File</option><option value="project_plan">Project Plan</option><option value="project_document">Project Document</option><option value="project_accomplishment">Project Accomplishment</option></select><select id="project-file-sort" class="rounded-xl border px-3 py-2"><option value="date-desc">Sort by date (newest)</option><option value="date-asc">Sort by date (oldest)</option><option value="size-desc">Sort by file size (largest)</option><option value="size-asc">Sort by file size (smallest)</option></select>';
-    filesGrid.parentElement.insertBefore(toolbar, filesGrid);
-
+    let selectedFolder = 'project_file';
     const applyFileView = () => {
-        const filter = toolbar.querySelector('#project-file-filter').value;
-        const sort = toolbar.querySelector('#project-file-sort').value;
-        const visibleCards = cards.filter((card) => filter === 'all' || card.dataset.fileType === filter);
+        const visibleCards = cards.filter((card) => card.dataset.fileType === selectedFolder);
         cards.forEach((card) => { card.hidden = !visibleCards.includes(card); });
-        visibleCards.sort((a, b) => {
-            const [field, direction] = sort.split('-');
-            const result = Number(a.dataset[`file${field[0].toUpperCase()}${field.slice(1)}`]) - Number(b.dataset[`file${field[0].toUpperCase()}${field.slice(1)}`]);
-            return direction === 'asc' ? result : -result;
-        }).forEach((card) => filesGrid.appendChild(card));
+        folderBar.querySelectorAll('[data-file-folder]').forEach((folder) => {
+            folder.classList.toggle('border-blue-500', folder.dataset.fileFolder === selectedFolder);
+            folder.classList.toggle('bg-blue-50', folder.dataset.fileFolder === selectedFolder);
+        });
     };
-    toolbar.querySelectorAll('select').forEach((select) => select.addEventListener('change', applyFileView));
     folderBar.querySelectorAll('[data-file-folder]').forEach((folder) => folder.addEventListener('click', () => {
-        toolbar.querySelector('#project-file-filter').value = folder.dataset.fileFolder;
+        selectedFolder = folder.dataset.fileFolder;
         applyFileView();
     }));
+    applyFileView();
 });
 </script>
 @endsection
