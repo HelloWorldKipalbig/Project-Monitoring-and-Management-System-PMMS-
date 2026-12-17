@@ -43,6 +43,10 @@ RUN mkdir -p \
         bootstrap/cache \
     && composer dump-autoload --no-dev --classmap-authoritative
 
+# Never ship locally compiled Blade files. They can be newer than the source
+# inside the image and make Laravel serve stale or partially compiled views.
+RUN php artisan view:clear
+
 FROM base AS runtime
 
 COPY --from=dependencies --chown=www-data:www-data /app /app
