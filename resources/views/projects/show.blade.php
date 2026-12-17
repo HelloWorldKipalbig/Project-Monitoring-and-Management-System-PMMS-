@@ -3,6 +3,8 @@
 @php
     $attachments = $project->attachments;
     $fileMeta = $fileMeta ?? [];
+    $selectedFolder = $selectedFolder ?? null;
+    $folderCounts = $folderCounts ?? [];
 @endphp
 <div class="flex flex-wrap justify-between gap-4"><div><a href="{{ route('home') }}" class="text-sm text-blue-600">← Dashboard</a><p class="mt-4 text-sm uppercase tracking-widest text-slate-400">{{ $project->category }} · {{ $project->location }}</p><h1 class="text-3xl font-black mt-1">{{ $project->name }}</h1><p class="text-slate-500 mt-2">{{ $project->description }}</p></div>@if(auth()->user()->isAdmin())<div class="flex gap-2"><a href="{{ route('projects.edit',$project) }}" class="h-fit rounded-xl border px-4 py-2 font-semibold">Edit</a><form method="POST" action="{{ route('projects.destroy',$project) }}" onsubmit="return confirm('Delete this project?')">@csrf @method('DELETE')<button class="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white">Delete</button></form></div>@endif</div>
 @if(auth()->user()->isAdmin() && $project->status==='pending')<div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-purple-200 bg-purple-50 p-5"><div><p class="font-black text-purple-900">Awaiting admin approval</p><p class="text-sm text-purple-700">This project was submitted by an engineer.</p></div><div class="flex gap-2"><form method="POST" action="{{ route('projects.approve',$project) }}">@csrf<button class="rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white">Approve project</button></form><form method="POST" action="{{ route('projects.decline',$project) }}">@csrf<button class="rounded-xl bg-orange-600 px-4 py-2 font-bold text-white">Decline project</button></form></div></div>@endif
@@ -49,6 +51,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!filesHeader || !filesGrid) return;
 
     const fileMeta = @json($fileMeta);
+    const folderCounts = @json($folderCounts);
     const cards = [...filesGrid.children].filter((element) => element.matches('div'));
     const deleteForms = [...document.querySelectorAll('form input[name="_method"][value="DELETE"]')].map((input) => input.closest('form'));
 
@@ -74,7 +77,7 @@ window.addEventListener('DOMContentLoaded', () => {
         ['project_plan', 'Project Plan'],
         ['project_document', 'Project Document'],
         ['project_accomplishment', 'Project Accomplishment'],
-    ].map(([key, label]) => `<button type="button" data-file-folder="${key}" class="rounded-xl border bg-slate-50 p-4 text-left hover:border-blue-400 hover:bg-blue-50"><span class="block text-3xl">📁</span><span class="mt-2 block text-sm font-bold text-slate-800">${label}</span><span class="mt-1 block text-xs text-slate-500">${fileMeta.filter((file) => file.type === key).length} file(s)</span></button>`).join('');
+    ].map(([key, label]) => `<button type="button" data-file-folder="${key}" class="rounded-xl border bg-slate-50 p-4 text-left hover:border-blue-400 hover:bg-blue-50"><span class="block text-3xl">📁</span><span class="mt-2 block text-sm font-bold text-slate-800">${label}</span><span class="mt-1 block text-xs text-slate-500">${folderCounts[key] || 0} file(s)</span></button>`).join('');
     filesGrid.parentElement.insertBefore(folderBar, filesGrid);
 
     let selectedFolder = 'project_file';
@@ -91,6 +94,31 @@ window.addEventListener('DOMContentLoaded', () => {
         applyFileView();
     }));
     applyFileView();
+});
+</script>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    const folderButton = document.querySelector('[data-file-folder]');
+    const folderBar = folderButton?.parentElement;
+    const cards = [...document.querySelectorAll('[data-file-type]')];
+    if (!folderBar) return;
+
+    const currentUrl = new URL(window.location.href);
+    const selectedFolder = currentUrl.searchParams.get('folder');
+    folderBar.querySelectorAll('[data-file-folder]').forEach((button) => {
+        const folder = button.dataset.fileFolder;
+        const link = document.createElement('a');
+        link.href = `${window.location.pathname}?folder=${encodeURIComponent(folder)}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = button.className;
+        link.innerHTML = button.innerHTML;
+        button.replaceWith(link);
+    });
+
+    cards.forEach((card) => {
+        card.hidden = selectedFolder ? card.dataset.fileType !== selectedFolder : true;
+    });
 });
 </script>
 @endsection
