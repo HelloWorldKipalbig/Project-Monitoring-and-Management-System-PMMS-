@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <main class="mx-auto max-w-6xl">
-    <a href="{{ route('projects.show', $project) }}" class="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-600">← Back to project folders</a>
+    <a href="{{ route('projects.show', $project) }}" class="mb-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">←</span> Back to project folders</a>
     <h1 class="mb-6 text-2xl font-black">{{ \App\Models\ProjectAttachment::CATEGORY_FOLDERS[$selectedFolder] }}</h1>
 
     @if($project->attachments->isEmpty())

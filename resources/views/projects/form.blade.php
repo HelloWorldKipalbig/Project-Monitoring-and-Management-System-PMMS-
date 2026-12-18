@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="max-w-4xl">
-    <a href="{{ route('home') }}" class="text-sm text-blue-600">← Back to dashboard</a>
+    <a href="{{ route('home') }}" class="mb-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">←</span> Back to dashboard</a>
     <h1 class="text-3xl font-black mt-3">{{ $project->exists ? 'Edit project' : 'Create project' }}</h1>
 
     <form method="POST" action="{{ $project->exists ? route('projects.update', $project) : route('projects.store') }}" class="mt-6 card bg-white rounded-2xl p-6 grid md:grid-cols-2 gap-5">
