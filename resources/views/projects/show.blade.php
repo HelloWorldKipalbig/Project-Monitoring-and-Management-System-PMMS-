@@ -100,6 +100,7 @@ window.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('DOMContentLoaded', () => {
     const folderButton = document.querySelector('[data-file-folder]');
     const folderBar = folderButton?.parentElement;
+    const filesGrid = folderBar?.nextElementSibling;
     const cards = [...document.querySelectorAll('[data-file-type]')];
     if (!folderBar) return;
 
