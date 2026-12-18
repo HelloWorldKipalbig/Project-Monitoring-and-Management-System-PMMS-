@@ -6,16 +6,14 @@
     $selectedFolder = $selectedFolder ?? null;
     $folderCounts = $folderCounts ?? [];
 @endphp
-<section class="card mt-5 max-h-80 overflow-y-auto rounded-2xl bg-white p-6" aria-labelledby="project-details-heading">
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <a href="{{ route('home') }}" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">←</span> Back to dashboard</a>
-        <div class="flex flex-wrap items-center gap-3">
-            <h2 id="project-details-heading" class="text-xl font-black">Project details</h2>
-            @if(auth()->user()->isAdmin())
-                <a href="{{ route('projects.edit', $project) }}" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">✎</span> Edit project</a>
-            @endif
-        </div>
-    </div>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">←</span> Back to dashboard</a>
+    @if(auth()->user()->isAdmin())
+        <a href="{{ route('projects.edit', $project) }}" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><span aria-hidden="true">✎</span> Edit project</a>
+    @endif
+</div>
+<section class="card max-h-80 overflow-y-auto rounded-2xl bg-white p-6" aria-labelledby="project-details-heading">
+    <h2 id="project-details-heading" class="mb-5 text-xl font-black">Project details</h2>
     <dl class="mt-5 grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
         <div><dt class="text-slate-500">Project name</dt><dd class="mt-1 font-semibold text-slate-900">{{ $project->name }}</dd></div>
         <div><dt class="text-slate-500">Client / organization</dt><dd class="mt-1 font-semibold text-slate-900">{{ $project->client ?: 'Not provided' }}</dd></div>
